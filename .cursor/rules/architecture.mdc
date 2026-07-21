@@ -1,0 +1,76 @@
+---
+description: Enforce the Django route-planning architecture and layer boundaries
+alwaysApply: true
+---
+
+# Architecture
+
+## Data flow
+
+```text
+config.urls → fuel.urls → RouteView → RouteRequestSerializer
+  → RouteFuelService.compute
+  → GeoPoint resolution → routing provider → route geometry
+  → TruckStop bbox query → corridor matching → fuel optimization
+  → RouteFuelResult → DRF Response
+```
+
+## Layer boundaries
+
+| Layer | Must do | Must not do |
+|---|---|---|
+| `config/` | Django settings and root URL wiring | Domain calculations |
+| `fuel/views.py`, `fuel/serializers.py` | HTTP validation, status mapping, response shape | Routing, ORM algorithms |
+| `fuel/services/route_fuel.py` | Orchestrate one route request | Depend on DRF request/response |
+| `fuel/services/geocoding.py`, `routing.py` | Provider HTTP and typed provider errors | Build API responses |
+| `geo.py`, `polyline.py`, `fuel_optimizer.py` | Deterministic calculations | HTTP, settings mutation, ORM writes |
+| `models.py`, management commands | Persistence and data lifecycle | View concerns |
+
+## Imports
+
+✅ Views depend inward:
+
+```python
+from fuel.serializers import RouteRequestSerializer
+from fuel.services.route_fuel import RouteFuelService
+```
+
+❌ Services must never import `fuel.views`, DRF `Response`, or request objects.
+
+✅ Patch dependencies where the consumer imported them:
+
+```python
+@patch("fuel.services.route_fuel.fetch_driving_route")
+```
+
+## Wiring
+
+- Use concrete imports; this project has no DI container.
+- `RouteView` creates `RouteFuelService()` per request.
+- Provider clients are created inside `geocoding.py` and `routing.py`.
+- Runtime configuration must come from `django.conf.settings`.
+
+## Directory map
+
+```text
+config/                     # Django settings and root URLs
+fuel/models.py              # TruckStop persistence schema
+fuel/views.py               # API and demo HTTP views
+fuel/serializers.py         # Request contract validation
+fuel/services/              # Orchestration, providers, algorithms
+fuel/management/commands/   # CSV import and resumable geocoding
+fuel/migrations/            # Generated schema history
+fuel/templates/fuel/        # Leaflet demo UI
+postman/                    # Manual API collection
+```
+
+## Hard constraints
+
+- Keep API views thin and validate GET and POST inputs through serializers.
+- Keep provider failures behind `GeocodingError` or `RoutingError`.
+- Preserve GeoJSON `[lng, lat]`; reverse only when Leaflet needs `[lat, lng]`.
+- Treat fuel-planning failure as `fuel_planning_warning`, not an HTTP failure.
+- Query only `GeocodeStatus.OK` stops for route matching.
+- Keep pure geometry and optimizer modules free of HTTP and ORM writes.
+- Pass request-scoped state explicitly; add no module-global mutable state.
+- Update README, Postman, and API tests when the public contract changes.
