@@ -15,3 +15,7 @@ build/
 htmlcov/
 .mypy_cache/
 .pytest_cache/
+node_modules/
+coverage/
+playwright-report/
+test-results/
