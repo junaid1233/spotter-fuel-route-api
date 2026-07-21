@@ -1,0 +1,24 @@
+---
+description: Require a delivery summary after code-changing tasks
+alwaysApply: true
+---
+
+# Delivery Summary
+
+After every task that changes code, end the final response with exactly these sections:
+
+## Delivery summary
+
+### PR Description
+
+- Use specific bullet points describing only what changed.
+- Name the affected page, feature, or behavior.
+- Do not include generic process text.
+
+### Suggested commit message
+
+Provide an imperative subject no longer than 72 characters.
+Optionally add one line explaining why.
+
+Do not create a git commit or pull request unless the user explicitly asks.
+Skip this summary for Q&A and other read-only tasks.
