@@ -1,0 +1,51 @@
+---
+description: Apply when creating or changing Django, service, API, or command tests
+globs: ["fuel/tests.py", "fuel/tests/**/*.py", "**/test_*.py"]
+alwaysApply: false
+---
+
+# Testing
+
+## Structure
+
+| Test type | Base class | Current location |
+|---|---|---|
+| Pure optimizer/geometry | `SimpleTestCase` | `FuelOptimizerTests`, `PolylineTests` |
+| ORM/API integration | `TestCase` | `RouteApiTests` |
+| Provider unit test | `SimpleTestCase` with mocked HTTP | Add under `fuel/tests/` when needed |
+
+## Required patterns
+
+- Name tests `test_<behavior>`.
+- Use Django/unittest assertions.
+- Construct small deterministic records inline; no fixture system exists.
+- Patch symbols where consumed:
+
+```python
+@patch("fuel.services.route_fuel.fetch_driving_route")
+@patch("fuel.services.route_fuel.geocode_us_location")
+```
+
+- Use `side_effect` for ordered provider results and `return_value` for stable DTOs.
+- Never require a real ORS key or live network.
+- Add regression coverage with every changed algorithm, endpoint contract, or provider fallback.
+- Use `TestCase` only when database isolation or `self.client` is needed.
+
+## Commands
+
+```powershell
+python manage.py test fuel
+python manage.py test fuel.tests.RouteApiTests
+python manage.py test fuel.tests.RouteApiTests.test_route_endpoint_returns_geojson
+```
+
+No coverage tool or minimum threshold is configured. Do not claim a coverage percentage.
+
+## Priority gaps
+
+- GET parsing and malformed coordinates
+- Partial coordinate-pair validation
+- ORS errors and OSRM fallback
+- Management command idempotency
+- Stop corridor matching
+- Warning responses and frontend behavior
