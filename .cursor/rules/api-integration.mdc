@@ -1,0 +1,53 @@
+---
+description: Apply when changing API endpoints, request validation, providers, or route orchestration
+globs: ["config/urls.py", "fuel/urls.py", "fuel/views.py", "fuel/serializers.py", "fuel/services/geocoding.py", "fuel/services/routing.py", "fuel/services/route_fuel.py", "fuel/services/api_calls.py", "postman/**/*.json"]
+alwaysApply: false
+---
+
+# API Integration
+
+## Request chain
+
+```text
+URL → RouteView → RouteRequestSerializer → RouteFuelService
+  → geocoding/routing provider → algorithms/ORM → RouteFuelResult → Response
+```
+
+## Endpoint changes
+
+1. Register the path in `fuel/urls.py`; use `config/urls.py` only for top-level prefixes.
+2. Add request fields and cross-field validation to `fuel/serializers.py`.
+3. Keep GET and POST contracts equivalent in `RouteView`.
+4. Add orchestration to `RouteFuelService`, not the view.
+5. Put provider HTTP only in `geocoding.py` or `routing.py`.
+6. Map typed service exceptions to explicit HTTP statuses in `fuel/views.py`.
+7. Add API regression tests, then update README and Postman.
+
+## Contracts
+
+- Coordinates take precedence over text when a complete pair is supplied.
+- Validate both coordinates of each endpoint as a pair.
+- Convert malformed GET values into serializer errors; never leak `ValueError`.
+- Preserve route geometry as GeoJSON `[lng, lat]`.
+- Return routing failures as 502 and geocoding/input failures as 400.
+- Return optimizer reachability failures as a successful route plus `fuel_planning_warning`.
+
+## Provider rules
+
+- Use `settings.ORS_API_KEY`, `ORS_BASE_URL`, and `HTTP_TIMEOUT_SECONDS`.
+- Never expose response authorization data or `.env` contents.
+- Increment the external call counter for every attempted network request.
+- Raise `GeocodingError` or `RoutingError`; do not leak `httpx` exceptions.
+- Keep ORS as primary routing and OSRM only as the documented authorization fallback.
+- Mock every provider request in automated tests.
+
+## JSON patterns
+
+```python
+features = data.get("features") or []
+routes = data.get("routes") or []
+geometry = route.get("geometry") or {}
+```
+
+- Guard absent object, list-under-key, and nested values before indexing.
+- Send ORS POST bodies with `client.post(url, json=body, headers=...)`.

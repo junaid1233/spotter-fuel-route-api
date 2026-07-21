@@ -1,0 +1,68 @@
+---
+description: Apply this project's Python, Django, naming, and import conventions
+alwaysApply: true
+---
+
+# Conventions
+
+## Naming
+
+| Thing | Convention | Real example |
+|---|---|---|
+| Python module | `snake_case.py` | `fuel/services/route_fuel.py` |
+| Class/model/exception | `PascalCase` | `RouteFuelService`, `TruckStop`, `RoutingError` |
+| Function/method | `snake_case` | `fetch_driving_route`, `_build_route_response` |
+| Internal helper | Leading underscore | `_fetch_osrm_route` |
+| Constant/setting | `UPPER_SNAKE_CASE` | `EARTH_RADIUS_MILES`, `FUEL_MPG` |
+| Test | `test_<behavior>` | `test_route_endpoint_returns_geojson` |
+| URL name | Kebab case | `api-index`, `demo-map` |
+
+## Imports
+
+- Use absolute project imports beginning with `fuel.`.
+- Group future imports, standard library, Django/third-party, then project imports.
+- Never use wildcard imports.
+- Avoid new function-local imports unless required to break a verified cycle.
+- Do not normalize generated migration formatting by hand.
+
+✅
+
+```python
+from django.conf import settings
+
+from fuel.models import GeocodeStatus, TruckStop
+```
+
+❌
+
+```python
+from .models import *
+```
+
+## Framework patterns
+
+- Use `APIView` for JSON endpoints and `TemplateView` for the demo.
+- Use a handwritten DRF `Serializer` for non-model route inputs.
+- Set endpoint authentication and permission behavior explicitly.
+- Use `models.TextChoices` values such as `GeocodeStatus.OK`, never raw `"ok"`.
+- Use frozen dataclasses for immutable service values:
+
+```python
+@dataclass(frozen=True)
+class GeoPoint:
+    lat: float
+    lng: float
+    label: str
+```
+
+- Read environment-dependent values only through `config/settings.py`.
+- Add type hints to every new or changed public service signature.
+
+## Forbidden patterns
+
+- ❌ HTTP calls in views, models, geometry, or optimizer modules.
+- ❌ DRF request/response objects passed into services.
+- ❌ Secrets, provider keys, or URLs copied from `.env` into source.
+- ❌ Live network calls in automated tests.
+- ❌ Hand-edited generated migration files.
+- ❌ Raw HTML insertion from API/provider data without `escapeHtml()`.

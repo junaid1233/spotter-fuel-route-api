@@ -1,0 +1,48 @@
+---
+description: Enforce code-size, complexity, and Python structure limits before completion
+alwaysApply: true
+---
+
+# Code Structure
+
+## Universal thresholds
+
+| Rule | Warn | Hard limit |
+|---|---:|---:|
+| Source file length | >300 lines | >500 lines |
+| Function/method length | >40 lines | >75 lines |
+| Class length | >200 lines | — |
+| Nesting inside a function | >3 levels | — |
+| Function parameters | >4 | Group into a dataclass/object |
+
+- Enforce one primary concern per module.
+- Exempt generated migrations, CSV data, and configuration/data files from source-size limits.
+- Apply thresholds to every new or materially changed source file.
+- Before completion, fix clear violations or report the exact file and line range.
+
+## Python rules
+
+- Keep functions at 40 lines or fewer; extract cohesive helpers when longer.
+- Keep `__init__` methods at 15 lines or fewer; use factories for complex setup.
+- Add type hints to all new or changed public function signatures.
+- Never use `from module import *`.
+- Keep each module cohesive for one caller-facing concern.
+- Prefer frozen dataclasses for immutable route-planning values.
+- Keep pure calculation functions independent of Django, HTTP, and mutable globals.
+
+## Django rules
+
+- Keep route views focused on validation, status mapping, and serialization.
+- Keep management commands resumable and idempotent.
+- Generate migrations with `python manage.py makemigrations fuel`; never hand-write routine schema migrations.
+- Use `SimpleTestCase` for pure logic and `TestCase` only when ORM/API behavior is required.
+
+## Current violations to avoid extending
+
+- `fuel/templates/fuel/demo_map.html` exceeds the 500-line hard limit; extract CSS and JavaScript before substantial growth.
+- `fuel/services/fuel_optimizer.py:plan_fuel_stops` exceeds 75 lines.
+- `fuel/services/route_fuel.py:RouteFuelService.compute` exceeds 75 lines.
+- The demo JavaScript `run()` exceeds 75 lines.
+- `import_fuel_prices.Command.handle` exceeds the 40-line warning threshold.
+
+Do not expand these violations. Refactor them when the task materially changes the affected code; do not perform unrelated rewrites.
