@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Spotter Fuel Route — Demo Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    #app { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+    aside { padding: 1rem; border-right: 1px solid #ddd; overflow-y: auto; }
+    #map { height: 100%; min-height: 300px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.75rem; }
+    input { width: 100%; padding: 0.5rem; margin-top: 0.25rem; }
+    button {
+      margin-top: 1rem; width: 100%; padding: 0.65rem;
+      background: #2563eb; color: #fff; border: none; border-radius: 6px;
+      font-weight: 600; cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    #status { margin-top: 1rem; font-size: 0.9rem; color: #444; }
+    #summary { margin-top: 0.75rem; font-size: 0.85rem; line-height: 1.5; }
+    .stop { padding: 0.5rem 0; border-bottom: 1px solid #eee; font-size: 0.8rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+    p.hint { font-size: 0.8rem; color: #666; margin: 0; }
+    @media (max-width: 768px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside>
+      <h1>Fuel route demo</h1>
+      <p class="hint">Testing map — calls your local API.</p>
+      <label for="start">Start (USA)</label>
+      <input id="start" value="Chicago, IL" />
+      <label for="finish">Finish (USA)</label>
+      <input id="finish" value="Denver, CO" />
+      <button type="button" id="go">Show route &amp; fuel stops</button>
+      <div id="status"></div>
+      <div id="summary"></div>
+    </aside>
+    <div id="map"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map").setView([39.5, -98.35], 4);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(map);
+    let routeLayer = L.layerGroup().addTo(map);
+    const statusEl = document.getElementById("status");
+    const summaryEl = document.getElementById("summary");
+    const btn = document.getElementById("go");
+
+    async function run() {
+      const start = document.getElementById("start").value.trim();
+      const finish = document.getElementById("finish").value.trim();
+      if (!start || !finish) {
+        statusEl.textContent = "Enter start and finish.";
+        return;
+      }
+      btn.disabled = true;
+      statusEl.textContent = "Loading route… may take 10–30 seconds.";
+      summaryEl.innerHTML = "";
+      routeLayer.clearLayers();
+      try {
+        const q = new URLSearchParams({ start, finish });
+        const res = await fetch("/api/v1/route/?" + q);
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = data.detail || JSON.stringify(data);
+          return;
+        }
+        const coords = data.route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        const line = L.polyline(coords, { color: "#2563eb", weight: 4 }).addTo(routeLayer);
+        L.marker(coords[0]).addTo(routeLayer).bindPopup("Start");
+        L.marker(coords[coords.length - 1]).addTo(routeLayer).bindPopup("Finish");
+        (data.fuel_stops || []).forEach((s) => {
+          const { lat, lng } = s.location;
+          L.circleMarker([lat, lng], {
+            radius: 8, color: "#b45309", fillColor: "#f59e0b", fillOpacity: 0.9,
+          }).addTo(routeLayer).bindPopup(
+            "<b>" + s.name + "</b><br>$" + s.price_per_gallon + "/gal<br>" +
+            s.gallons + " gal — $" + s.cost_usd
+          );
+        });
+        map.fitBounds(line.getBounds(), { padding: [40, 40] });
+        let html = "<p><b>" + data.distance_miles + " mi</b> · Fuel total: <b>$" +
+          data.total_fuel_cost_usd + "</b></p>";
+        if (data.fuel_planning_warning) {
+          html += '<p style="color:#b45309">' + data.fuel_planning_warning + "</p>";
+        }
+        (data.fuel_stops || []).forEach((s) => {
+          html += '<div class="stop"><b>' + s.name + "</b> (" + s.city + ", " + s.state + ")<br>" +
+            "$" + s.price_per_gallon + "/gal · " + s.gallons + " gal · $" + s.cost_usd + "</div>";
+        });
+        summaryEl.innerHTML = html;
+        statusEl.textContent = "OK — " + (data.fuel_stops?.length || 0) + " fuel stop(s).";
+      } catch (e) {
+        statusEl.textContent = "Error: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    btn.addEventListener("click", run);
+  </script>
+</body>
+</html>
