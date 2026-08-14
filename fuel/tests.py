@@ -104,9 +104,92 @@ class RouteApiTests(TestCase):
             data={"start": "Chicago, IL", "finish": "Denver, CO"},
             content_type="application/json",
         )
+
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(body["distance_miles"], 450.0)
         self.assertEqual(body["route"]["geometry"]["type"], "LineString")
         self.assertIn("fuel_stops", body)
         self.assertEqual(mock_route.call_count, 1)
+
+    def test_rejects_invalid_start_latitude(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start_lat": 91,
+                "start_lng": -87.6298,
+                "finish": "Denver, CO",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("start_lat", response.json())
+
+    def test_rejects_invalid_start_longitude(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start_lat": 41.8781,
+                "start_lng": -181,
+                "finish": "Denver, CO",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("start_lng", response.json())
+
+    def test_rejects_incomplete_start_coordinates(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start_lat": 41.8781,
+                "finish": "Denver, CO",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("start", response.json())
+
+    def test_rejects_invalid_finish_latitude(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start": "Chicago, IL",
+                "finish_lat": 91,
+                "finish_lng": -104.9903,
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("finish_lat", response.json())
+
+    def test_rejects_invalid_finish_longitude(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start": "Chicago, IL",
+                "finish_lat": 39.7392,
+                "finish_lng": -181,
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("finish_lng", response.json())
+
+    def test_rejects_incomplete_finish_coordinates(self):
+        response = self.client.post(
+            "/api/v1/route/",
+            data={
+                "start": "Chicago, IL",
+                "finish_lat": 39.7392,
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("finish", response.json())
